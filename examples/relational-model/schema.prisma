@@ -1,0 +1,100 @@
+// Adapted illustrative schema, not the production schema.
+// Never use it against a production database.
+
+datasource db {
+  provider = "postgresql"
+  url      = env("EXAMPLE_DATABASE_URL")
+}
+
+enum ExampleStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ExampleRelationType {
+  PARENT
+  PREREQUISITE
+  RELATED
+  DERIVED_FROM
+}
+
+model ExampleTerm {
+  id              Int                   @id @default(autoincrement())
+  slug            String                @unique
+  labelCyrillic   String                @map("label_cyrillic")
+  labelLatin      String                @map("label_latin")
+  labelDevanagari String                @map("label_devanagari")
+  summary         String
+  status          ExampleStatus         @default(DRAFT)
+  priority        Int                   @default(0)
+  aliases         ExampleAlias[]
+  categories      ExampleTermCategory[]
+  outgoing        ExampleRelation[]     @relation("ExampleFrom")
+  incoming        ExampleRelation[]     @relation("ExampleTo")
+  references      ExampleReference[]
+
+  @@index([status, priority])
+  @@map("example_term")
+}
+
+model ExampleAlias {
+  id     Int         @id @default(autoincrement())
+  termId Int         @map("term_id")
+  label  String
+  term   ExampleTerm @relation(fields: [termId], references: [id])
+
+  @@unique([termId, label])
+  @@map("example_alias")
+}
+
+model ExampleCategory {
+  id    Int                   @id @default(autoincrement())
+  slug  String                @unique
+  name  String
+  terms ExampleTermCategory[]
+
+  @@map("example_category")
+}
+
+model ExampleTermCategory {
+  termId     Int             @map("term_id")
+  categoryId Int             @map("category_id")
+  term       ExampleTerm     @relation(fields: [termId], references: [id])
+  category   ExampleCategory @relation(fields: [categoryId], references: [id])
+
+  @@id([termId, categoryId])
+  @@index([categoryId])
+  @@map("example_term_category")
+}
+
+model ExampleRelation {
+  fromId Int                 @map("from_id")
+  toId   Int                 @map("to_id")
+  type   ExampleRelationType
+  from   ExampleTerm         @relation("ExampleFrom", fields: [fromId], references: [id])
+  to     ExampleTerm         @relation("ExampleTo", fields: [toId], references: [id])
+
+  @@id([fromId, toId, type])
+  @@index([toId])
+  @@map("example_relation")
+}
+
+model ExampleSource {
+  id         Int                @id @default(autoincrement())
+  slug       String             @unique
+  title      String
+  references ExampleReference[]
+
+  @@map("example_source")
+}
+
+model ExampleReference {
+  termId   Int           @map("term_id")
+  sourceId Int           @map("source_id")
+  term     ExampleTerm   @relation(fields: [termId], references: [id])
+  source   ExampleSource @relation(fields: [sourceId], references: [id])
+
+  @@id([termId, sourceId])
+  @@index([sourceId])
+  @@map("example_reference")
+}
